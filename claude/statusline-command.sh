@@ -36,6 +36,9 @@ input=$(cat)
 # Recalibrate by re-running the percentile pass over ~/.claude/projects/*.jsonl.
 : "${CTX_TYPICAL_TOK:=142000}"
 : "${CTX_HEAVY_TOK:=327000}"
+# Where autocompact fires. The bar's tail ends here rather than at the advertised
+# window, since context past this point is never reached.
+: "${CTX_COMPACT_TOK:=400000}"
 
 # ch column calibration. These are MACHINE-SPECIFIC and the defaults below are
 # the API-billed machine's measured values; see the block above ch_mult for why
@@ -517,6 +520,7 @@ function ctx_zone_color() {
 # pace bars use for "past the marker".
 function render_ctx_bar() {
   local tok="$1" win="$2" cw="$3"
+  if [ "$win" -gt "$CTX_COMPACT_TOK" ]; then win=$CTX_COMPACT_TOK; fi
 
   # Window at or below the scale change: no second scale to show, stay linear.
   if [ "$win" -le "$CTX_TYPICAL_TOK" ]; then
