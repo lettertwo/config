@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { commonDir, currentBranch } from "./git";
 import type { StackGraph, WalkRow } from "./types";
 import type { Sys } from "./sys";
-import { walk } from "./walk";
+import { recordedOrForkBase, walk } from "./walk";
 
 const FILE_NAME = "gh-stack";
 
@@ -150,7 +150,7 @@ export function createGhStackGraph(sys: Sys, common?: string | null, branch?: st
     kind: "gh-stack",
     nodes: walk(byBranch, focus),
     isCommitGraph: false,
-    baseRef: (node) => node.parentRev,
+    baseRef: (node) => recordedOrForkBase(sys, node),
     headRef: (node) => `refs/heads/${node.branch}`,
     metadata: (node) => ({ prNumber: prNumbers.get(node.branch) }),
   };

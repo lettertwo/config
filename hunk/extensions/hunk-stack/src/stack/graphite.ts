@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { commonDir, currentBranch } from "./git";
 import type { NodeMetadata, StackGraph, WalkRow } from "./types";
 import type { Sys } from "./sys";
-import { walk } from "./walk";
+import { recordedOrForkBase, walk } from "./walk";
 
 /** Parse sqlite3's `|`-separated rows of branch, parent, head revision, parent revision. */
 export function parseMetadata(stdout: string): Map<string, WalkRow> {
@@ -65,7 +65,7 @@ export function createGraphiteGraph(sys: Sys, common?: string | null, branch?: s
     kind: "graphite",
     nodes,
     isCommitGraph: false,
-    baseRef: (node) => node.parentRev,
+    baseRef: (node) => recordedOrForkBase(sys, node),
     // The db's branch_revision is a snapshot from gt-time and goes stale on a plain git
     // commit, so resolve the live ref and the head always reflects the branch's tip.
     headRef: (node) => `refs/heads/${node.branch}`,

@@ -1,4 +1,20 @@
+import { mergeBase } from "./git";
 import type { StackNode, WalkRow } from "./types";
+import type { Sys } from "./sys";
+
+/**
+ * A node's base for a file-backed graph: the parent revision the tool recorded, else the
+ * fork point from the parent branch. The parent branch's tip is never the base, since a
+ * trunk or parent that moved on since the branch forked would show its newer commits as
+ * part of this branch.
+ */
+export function recordedOrForkBase(sys: Sys, node: StackNode): string {
+  if (node.parentRev !== "") {
+    return node.parentRev;
+  }
+  const parent = node.parentBranch!;
+  return mergeBase(sys, `refs/heads/${node.branch}`, [parent]) ?? parent;
+}
 
 function nodeFor(row: WalkRow): StackNode {
   return {
@@ -6,7 +22,7 @@ function nodeFor(row: WalkRow): StackNode {
     branch: row.branch,
     parentBranch: row.parent,
     headRev: row.headRev !== "" ? row.headRev : row.branch,
-    parentRev: row.parentRev !== "" ? row.parentRev : (row.parent ?? "HEAD~1"),
+    parentRev: row.parentRev,
   };
 }
 

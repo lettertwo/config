@@ -56,9 +56,9 @@ describe("walk", () => {
     expect(walk(cyclic, "x")).toHaveLength(2);
   });
 
-  it("falls back to branch name and parent when revisions are empty", () => {
+  it("falls back to the branch name for an empty head and leaves an empty parent revision unrecorded", () => {
     const nodes = walk(table(row("feat", "main")), "feat");
     expect(nodes[0]!.headRev).toBe("feat");
-    expect(nodes[0]!.parentRev).toBe("main");
+    expect(nodes[0]!.parentRev).toBe("");
   });
 });

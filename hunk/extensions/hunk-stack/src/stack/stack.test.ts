@@ -121,6 +121,16 @@ describe("stack source (gh-stack)", () => {
     expect(cs[0]!.current).toBe(true);
   });
 
+  it("bases the bottom branch on its fork point when no base revision is recorded and trunk has moved", () => {
+    const repo = build();
+    repo.git("checkout", "--", "base.txt");
+    repo.git("checkout", "-q", "main");
+    repo.commitFile("newer.txt", "main: newer");
+    repo.git("checkout", "-q", "c1");
+    const cs = source(repo).load("branch");
+    expect(filesOf(repo, cs[0]!)).toEqual(["a1x.txt", "a1y.txt"]);
+  });
+
   it("marks the focus branch current when the worktree is clean", () => {
     const repo = build();
     repo.git("checkout", "--", "base.txt");
@@ -151,6 +161,32 @@ describe("stack source (git-log fallback)", () => {
     expect(combined).toHaveLength(1);
     expect(combined[0]!.title).toBe("Combined (2 commits)");
     expect(filesOf(repo, combined[0]!)).toEqual(["f1.txt", "f2.txt"]);
+  });
+
+  it("bases the stack on the fork point when local trunk has moved past it", () => {
+    const repo = makeRepo();
+    repo.git("checkout", "-qb", "feature");
+    repo.commitFile("f1.txt", "feature: one");
+    repo.git("checkout", "-q", "main");
+    repo.commitFile("newer.txt", "main: newer");
+    repo.git("checkout", "-q", "feature");
+    const src = source(repo);
+    expect(filesOf(repo, src.load("commit")[0]!)).toEqual(["f1.txt"]);
+    expect(filesOf(repo, src.load("combined")[0]!)).toEqual(["f1.txt"]);
+  });
+
+  it("bases the stack on remote trunk when the branch forked from a commit local trunk lacks", () => {
+    const repo = makeRepo();
+    repo.git("checkout", "-qb", "upstream");
+    repo.commitFile("remote.txt", "main: only on origin");
+    repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+    repo.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+    repo.git("checkout", "-qb", "feature");
+    repo.git("branch", "-D", "upstream");
+    repo.commitFile("f1.txt", "feature: one");
+    const cs = source(repo).load("commit");
+    expect(cs).toHaveLength(1);
+    expect(filesOf(repo, cs[0]!)).toEqual(["f1.txt"]);
   });
 
   it("throws when no trunk branch can be found", () => {

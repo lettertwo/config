@@ -1,4 +1,4 @@
-import { currentBranch, logFirstParent, trunkBranch, upstreamRef, type Commit } from "./git";
+import { currentBranch, logFirstParent, mergeBase, revParseMany, trunkBranch, upstreamRef, type Commit } from "./git";
 import type { StackGraph, StackNode } from "./types";
 import type { Sys } from "./sys";
 
@@ -50,8 +50,13 @@ export function createGitGraph(sys: Sys, branch?: string): StackGraph {
 
   let nodes: StackNode[];
   if (focus !== trunk.trunk) {
-    const commits = logFirstParent(sys, trunk.trunk, focus);
-    nodes = buildNodes(trunk.trunk, focus, Array.isArray(commits) ? commits : null);
+    // The fork point against local trunk and its remote copy together: either can be the
+    // newer one, and a branch checked out from a PR usually forked from the remote's.
+    const remote = `refs/remotes/origin/${trunk.trunk}`;
+    const bases = revParseMany(sys, [remote]).has(remote) ? [trunk.trunk, remote] : [trunk.trunk];
+    const base = mergeBase(sys, focus, bases) ?? trunk.trunk;
+    const commits = logFirstParent(sys, base, focus);
+    nodes = buildNodes(base, focus, Array.isArray(commits) ? commits : null);
   } else {
     const upstream = upstreamRef(sys);
     const commits = upstream ? logFirstParent(sys, upstream, "HEAD") : null;

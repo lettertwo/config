@@ -45,6 +45,17 @@ export function upstreamRef(sys: Sys): string | null {
   return r.code === 0 && ref !== "" ? ref : null;
 }
 
+/**
+ * The newest commit `head` shares with any of `bases` (git treats the extra bases as one
+ * hypothetical merge), or null when there is none. Diffing from this rather than from a
+ * base's tip keeps commits the base gained after `head` forked out of the review.
+ */
+export function mergeBase(sys: Sys, head: string, bases: readonly string[]): string | null {
+  const r = sys.git(["merge-base", head, ...bases]);
+  const sha = r.stdout.trim();
+  return r.code === 0 && sha !== "" ? sha : null;
+}
+
 /** First-parent commits in base..head, newest first as git prints them. */
 export function logFirstParent(sys: Sys, base: string, head: string): Commit[] | { error: string } {
   const r = sys.git(["log", "--first-parent", "--format=%H %s", `${base}..${head}`]);

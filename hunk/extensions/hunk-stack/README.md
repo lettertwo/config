@@ -36,6 +36,12 @@ The pane draws the outline only when a stack is open.
 Picked for the checked-out branch, in this order: gh-stack (`<git-common-dir>/gh-stack`), Graphite
 (`.graphite_metadata.db` through the `sqlite3` CLI), then first-parent `git log` from trunk.
 
+A changeset's base is never a branch tip. A gh-stack or Graphite branch bases on the parent
+revision its tool recorded, or on its fork point from the parent branch when none is recorded. The
+git-log fallback bases on the branch's fork point from trunk, local and `origin` together. So a
+branch reviewed after trunk moved on, or one checked out from a PR that forked from a trunk commit
+the local trunk lacks, shows only its own commits.
+
 ## Zoom
 
 Zoom sets how finely the stack splits into changesets. `combined` is one changeset over the whole
