@@ -34,6 +34,7 @@ animations = "false"
 "hunk-stack.note-add" = "c"
 "hunk-stack.note-reply" = "R"
 "hunk-stack.note-edit" = "E"
+"hunk-stack.note-copy" = "Y"
 
 # stack runs the motions that can land on a note card, so it knows which card a reply or edit is for.
 "hunk.review.stepDown" = false

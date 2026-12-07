@@ -101,12 +101,18 @@ built-ins (`hunk.review.startNote`, `hunk.review.replyToActiveNote`, and
   edit a note made through `comment apply`, so the thread is removed and applied again with the new
   text, replies last, and each note keeps its saved record.
 
+`Y` (`note-copy`) copies a note's text, with its rationale after a blank line when it has one,
+through `pbcopy`. Hunk's own `y` copies a selection's code only while `copy_decorations` is off, so
+a selection inside a note card copies nothing. An extension command has no clipboard of its own,
+which is why this one runs `pbcopy`. A dialog asks which note when several sit on the line.
+
 These keys also work on a note card. While a card is active Hunk reports no current line and does
 not tell an extension which card it is, so the extension runs the motions that reach a card itself:
 the config unbinds `hunk.review.stepDown`, `stepUp`, `nextNote`, and `previousNote` and binds
 `step-down` (`j`, `down`), `step-up` (`k`, `up`), `next-note` (`.`), and `previous-note` (`,`),
 which run the built-in and predict where it lands from a model of Hunk's rows and cards. On a card,
-`R` replies to that card's thread, `E` edits it when it is yours, and `c` writes on its line. Some
+`R` replies to that card's thread, `E` edits it when it is yours, `Y` copies it, and `c` writes on
+its line. Some
 moves go unseen: a click on a card, another review command, or a model that disagrees with what
 Hunk drew. Then the commands offer the cards beside the last line they saw, or every thread in the
 selected hunk. Hunk passes an extension command no count, so these motions take none.

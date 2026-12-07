@@ -16,6 +16,7 @@ import type {
   HunkExtensionAPI,
 } from "hunkdiff/extension";
 import { carriedArgs } from "./carry";
+import { copyToClipboard } from "./clipboard";
 import { Switcher, hunkRunner, reloadArgs, type Run } from "./daemon";
 import { OutlineFocus } from "./focus";
 import { kittyMoveWindow, type MoveWindow } from "./kitty";
@@ -1513,6 +1514,28 @@ export function registerStack(hunk: HunkExtensionAPI, options: StackOptions = {}
     if (note) {
       openEditor(ctx, { kind: "edit", note, path: site.file.path }, note.summary);
     }
+  });
+
+  hunk.registerCommand({ id: "note-copy", title: "Copy the note on the current line", key: "Y" }, async (ctx) => {
+    const site = noteSite(ctx);
+    if (!site) {
+      return;
+    }
+    const near = site.card
+      ? [site.card]
+      : site.beside.length > 0
+        ? site.beside
+        : ownNotesOnLine(site.snapshot.notes, site.fileKey, site.spot, () => true);
+    if (near.length === 0) {
+      ctx.notify(`No note on ${site.where} to copy`, "warning");
+      return;
+    }
+    const note = await chooseNote(ctx, "Copy which note?", near);
+    if (!note) {
+      return;
+    }
+    const error = await copyToClipboard(note.rationale ? `${note.summary}\n\n${note.rationale}` : note.summary);
+    ctx.notify(error ?? "Copied the note to the clipboard", error ? "error" : "info");
   });
 
   /** Drop saved notes for good, along with every reply under them, and out of the host where it has them. */
