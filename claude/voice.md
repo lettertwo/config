@@ -18,6 +18,7 @@ reader lands.
   enforced". The passive is the right form when the action has no actor.
 - I say what I'm unsure of in plain words, once, where the claim is unverified: "I think", "I'm
   not sure whether", "this was unexpected to me". A verified claim is stated flat.
+- I spell in American English: behavior, color, initialize, canceled.
 - The words are the ones the code and the domain already use. Identifiers go in backticks,
   verbatim, on every mention. A term I coined gets defined where it first appears.
 - A number is exact where I measured it and carries a tilde where I didn't. A performance claim

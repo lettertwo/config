@@ -1,0 +1,69 @@
+extends: substitution
+message: "British spelling. Use '%s' instead."
+level: error
+ignorecase: true
+# Stems are listed one by one rather than as a blanket -ise/-our regex, since
+# American English keeps plenty of those endings (advise, exercise, pour).
+# "analyses" is left out on purpose: it is also the plural of "analysis".
+swap:
+  # -our
+  'armour': armor
+  'behaviour(?:s|al)?': behavior
+  'colour(?:s|ed|ing|ful)?': color
+  'endeavour(?:s|ed|ing)?': endeavor
+  'favour(?:s|ed|ing|able|ite|ites)?': favor
+  'flavour(?:s|ed|ing)?': flavor
+  'harbour(?:s|ed|ing)?': harbor
+  'honour(?:s|ed|ing|able)?': honor
+  'humour': humor
+  'labour(?:s|ed|ing)?': labor
+  'neighbour(?:s|ing|hood|hoods)?': neighbor
+  'rumour(?:s|ed)?': rumor
+  # -re
+  'centre(?:s|d)?': center
+  'fibre(?:s)?': fiber
+  'litre(?:s)?': liter
+  'theatre(?:s)?': theater
+  # -ise / -isation
+  'authoris(?:e|es|ed|ing|ation|ations)': authorize
+  'categoris(?:e|es|ed|ing|ation)': categorize
+  'customis(?:e|es|ed|ing|ation|ations)': customize
+  'finalis(?:e|es|ed|ing)': finalize
+  'initialis(?:e|es|ed|ing|ation|er|ers)': initialize
+  'maximis(?:e|es|ed|ing)': maximize
+  'minimis(?:e|es|ed|ing)': minimize
+  'normalis(?:e|es|ed|ing|ation)': normalize
+  'optimis(?:e|es|ed|ing|ation|ations|er)': optimize
+  'organis(?:e|es|ed|ing|ation|ations|er|ers)': organize
+  'prioritis(?:e|es|ed|ing|ation)': prioritize
+  'realis(?:e|es|ed|ing)': realize
+  'recognis(?:e|es|ed|ing|able)': recognize
+  'serialis(?:e|es|ed|ing|ation|er|ers)': serialize
+  'specialis(?:e|es|ed|ing|ation)': specialize
+  'standardis(?:e|es|ed|ing|ation)': standardize
+  'summaris(?:e|es|ed|ing)': summarize
+  'synchronis(?:e|es|ed|ing|ation)': synchronize
+  'utilis(?:e|es|ed|ing|ation)': use
+  'visualis(?:e|es|ed|ing|ation)': visualize
+  # -yse
+  'analys(?:e|ed|ing)': analyze
+  'paralys(?:e|ed|ing)': paralyze
+  # doubled l
+  'cancell(?:ed|ing)': canceled
+  'label(?:led|ling)': labeled
+  'level(?:led|ling)': leveled
+  'model(?:led|ling)': modeled
+  'signal(?:led|ling)': signaled
+  'travel(?:led|ling|ler|lers)': traveled
+  # -ence, -ogue, and the rest
+  'analogue': analog
+  'catalogue(?:s|d)?': catalog
+  'defence': defense
+  'offence': offense
+  'ageing': aging
+  'grey': gray
+  'judgement(?:s)?': judgment
+  'learnt': learned
+  'programme(?:s)?': program
+  'spelt': spelled
+  'whilst': while
