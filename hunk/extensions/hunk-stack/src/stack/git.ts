@@ -56,6 +56,11 @@ export function mergeBase(sys: Sys, head: string, bases: readonly string[]): str
   return r.code === 0 && sha !== "" ? sha : null;
 }
 
+/** Whether `ancestor` is reachable from `descendant`; false when either does not resolve. */
+export function isAncestor(sys: Sys, ancestor: string, descendant: string): boolean {
+  return sys.git(["merge-base", "--is-ancestor", ancestor, descendant]).code === 0;
+}
+
 /** First-parent commits in base..head, newest first as git prints them. */
 export function logFirstParent(sys: Sys, base: string, head: string): Commit[] | { error: string } {
   const r = sys.git(["log", "--first-parent", "--format=%H %s", `${base}..${head}`]);

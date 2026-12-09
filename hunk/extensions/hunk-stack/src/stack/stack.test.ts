@@ -24,15 +24,17 @@ describe.skipIf(!hasSqlite)("stack source (mid-stack, graphite)", () => {
   repo.git("checkout", "-qb", "feat-b");
   repo.commitFile("b.txt", "feat b");
   const bSha = repo.git("rev-parse", "HEAD");
-  // Sit mid-stack on feat-a with an uncommitted (untracked) file.
+  // feat-a gains a commit after feat-b forked, so feat-b (recorded on feat-a's old head) is
+  // pending a restack. Then sit mid-stack on feat-a with an uncommitted (untracked) file.
   repo.git("checkout", "-q", "feat-a");
+  repo.commitFile("a2.txt", "feat a again");
+  const a2Sha = repo.git("rev-parse", "HEAD");
   repo.write("dirty.txt", "dirty\n");
-  // feat-b's recorded parent revision is main's sha, not feat-a's head, so it is pending a restack.
   repo.sqlite(
     ".graphite_metadata.db",
     GRAPHITE_SCHEMA +
-      ` INSERT INTO branch_metadata VALUES ('feat-a','main','${aSha}','${mainSha}');` +
-      ` INSERT INTO branch_metadata VALUES ('feat-b','feat-a','${bSha}','${mainSha}');`,
+      ` INSERT INTO branch_metadata VALUES ('feat-a','main','${a2Sha}','${mainSha}');` +
+      ` INSERT INTO branch_metadata VALUES ('feat-b','feat-a','${bSha}','${aSha}');`,
   );
   const changesets = source(repo).load("branch");
 
@@ -52,8 +54,8 @@ describe.skipIf(!hasSqlite)("stack source (mid-stack, graphite)", () => {
   });
 
   it("keeps per-changeset ranges commit-ranged and resolves them to shas", () => {
-    expect(filesOf(repo, changesets[0]!)).toEqual(["a.txt"]);
-    expect(changesets[0]!.headSha).toBe(aSha);
+    expect(filesOf(repo, changesets[0]!)).toEqual(["a.txt", "a2.txt"]);
+    expect(changesets[0]!.headSha).toBe(a2Sha);
     expect(changesets[1]).toMatchObject({ base: "HEAD", head: "WORKTREE", uncommitted: true });
     expect(changesets[1]!.headSha).toBeUndefined();
   });
@@ -137,6 +139,64 @@ describe("stack source (gh-stack)", () => {
     const cs = source(repo).load("branch");
     expect(ids(cs)).toEqual(["a1", "b1", "c1"]);
     expect(cs.map((c) => c.current)).toEqual([undefined, undefined, true]);
+  });
+});
+
+// A gh-stack record left behind by plain git: the parent gained a commit, and the child was
+// either rebased onto it (record lags, fork point is right) or not (pending a restack).
+describe("stack source (gh-stack record behind the branches)", () => {
+  function build(rebaseChild: boolean) {
+    const repo = makeRepo();
+    const mainSha = repo.git("rev-parse", "HEAD");
+    repo.git("checkout", "-qb", "a1");
+    repo.commitFile("a1x.txt", "a1: add x");
+    const a1Recorded = repo.git("rev-parse", "HEAD");
+    repo.git("checkout", "-qb", "b1");
+    repo.commitFile("b1z.txt", "b1: add z");
+    repo.writeGhStack({
+      schemaVersion: 1,
+      stacks: [
+        {
+          trunk: { branch: "main" },
+          branches: [
+            { branch: "a1", base: mainSha },
+            { branch: "b1", base: a1Recorded },
+          ],
+        },
+      ],
+    });
+    repo.git("checkout", "-q", "a1");
+    repo.commitFile("a1y.txt", "a1: review fix");
+    repo.git("checkout", "-q", "b1");
+    if (rebaseChild) {
+      repo.git("rebase", "-q", "a1");
+    }
+    return repo;
+  }
+
+  it("bases a child rebased onto its parent with plain git on the fork point, not the stale record", () => {
+    const repo = build(true);
+    const cs = source(repo).load("branch");
+    expect(ids(cs)).toEqual(["a1", "b1"]);
+    expect(filesOf(repo, cs[0]!)).toEqual(["a1x.txt", "a1y.txt"]);
+    expect(filesOf(repo, cs[1]!)).toEqual(["b1z.txt"]);
+  });
+
+  it("lists each commit once at the commit zoom", () => {
+    const repo = build(true);
+    const cs = source(repo).load("commit");
+    expect(cs.map((c) => c.title)).toEqual(["a1: add x", "a1: review fix", "b1: add z"]);
+  });
+
+  it("does not flag the rebased child as needing a restack", () => {
+    const cs = source(build(true), "a1").load("branch");
+    expect(cs[1]!.title).not.toContain("needs restack");
+  });
+
+  it("keeps the recorded base and flags a restack when the child was not rebased", () => {
+    const repo = build(false);
+    expect(filesOf(repo, source(repo).load("branch")[1]!)).toEqual(["b1z.txt"]);
+    expect(source(repo, "a1").load("branch")[1]!.title).toContain("needs restack");
   });
 });
 

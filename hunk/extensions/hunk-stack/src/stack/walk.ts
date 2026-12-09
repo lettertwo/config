@@ -1,4 +1,4 @@
-import { mergeBase } from "./git";
+import { isAncestor, mergeBase } from "./git";
 import type { StackNode, WalkRow } from "./types";
 import type { Sys } from "./sys";
 
@@ -7,13 +7,26 @@ import type { Sys } from "./sys";
  * fork point from the parent branch. The parent branch's tip is never the base, since a
  * trunk or parent that moved on since the branch forked would show its newer commits as
  * part of this branch.
+ *
+ * The fork point wins over a recorded revision that is its ancestor. That happens when the
+ * parent gained commits and this branch was rebased onto them with plain git, which leaves
+ * the tool's record behind, so the recorded base would show the parent's new commits as
+ * this branch's. A recorded revision that is not an ancestor of the fork point (the parent
+ * was rewritten and this branch is pending a restack) still wins.
  */
 export function recordedOrForkBase(sys: Sys, node: StackNode): string {
-  if (node.parentRev !== "") {
+  const parent = node.parentBranch;
+  if (!parent) {
     return node.parentRev;
   }
-  const parent = node.parentBranch!;
-  return mergeBase(sys, `refs/heads/${node.branch}`, [parent]) ?? parent;
+  const fork = mergeBase(sys, `refs/heads/${node.branch}`, [parent]);
+  if (node.parentRev === "") {
+    return fork ?? parent;
+  }
+  if (fork && fork !== node.parentRev && isAncestor(sys, node.parentRev, fork)) {
+    return fork;
+  }
+  return node.parentRev;
 }
 
 function nodeFor(row: WalkRow): StackNode {

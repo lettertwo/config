@@ -118,7 +118,11 @@ export function createStackSource(sys: Sys, opts: { focusBranch?: string } = {})
     return specs;
   }
 
-  /** Descendants whose recorded parent revision no longer matches the parent branch's tip are pending a restack. */
+  /**
+   * Descendants with a recorded parent revision whose base no longer matches the parent
+   * branch's tip are pending a restack. The base, not the recorded revision, since one
+   * rebased onto its parent with plain git bases on the parent's tip while its record lags.
+   */
   function staleIds(nodes: StackNode[], curIdx: number | null): Set<string> {
     const stale = new Set<string>();
     if (curIdx === null) {
@@ -131,7 +135,7 @@ export function createStackSource(sys: Sys, opts: { focusBranch?: string } = {})
     );
     for (const node of descendants) {
       const sha = node.parentBranch ? shas.get(`refs/heads/${node.parentBranch}`) : undefined;
-      if (sha && node.parentRev !== "" && sha !== node.parentRev) {
+      if (sha && node.parentRev !== "" && sha !== graph.baseRef(node)) {
         stale.add(node.id);
       }
     }

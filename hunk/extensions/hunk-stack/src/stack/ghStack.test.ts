@@ -5,8 +5,12 @@ import { join } from "node:path";
 import { createGhStackGraph } from "./ghStack";
 import type { Sys } from "./sys";
 
-// The graph takes the common dir directly, so these never touch git.
-const noSys = { cwd: "unused-cwd" } as Sys;
+// The graph takes the common dir directly. Git answers nothing, so a base falls back to the
+// recorded revision as it does for a branch git can't resolve.
+const noSys = {
+  cwd: "unused-cwd",
+  git: () => ({ code: 128, stdout: "", stderr: "no repo" }),
+} as unknown as Sys;
 
 function tmpCommonDir() {
   return realpathSync(mkdtempSync(join(tmpdir(), "stack-gh-")));
