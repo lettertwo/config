@@ -241,6 +241,7 @@ within those bounds. Dragging the divider overrides either for the session.
 | `hunk-stack.show-saved-notes`      | `S`         | List saved notes: jump to one, load a pending or resolved one, delete an outdated one |
 | `hunk-stack.focus-outline-or-left` | `ctrl+h`    | Focus the outline if its pane is open, else the kitty window to the left |
 | `hunk-stack.focus-diff-or-right`   | `ctrl+l`    | Focus the diff from the outline, else the kitty window to the right      |
+| `hunk-stack.edit-file`             | `e`         | Open the file at the current line in the kitty tab's nvim               |
 
 The changeset, zoom, and order commands work only in a `hunk stack` review; elsewhere they say so.
 Read marks and the file view work in every review.
@@ -252,6 +253,13 @@ navigation, so they reach hunk only when kitty is told to let them through:
 variable `IS_HUNK` while it runs, and `kitty/keybind.conf` sends both keys on to a window that has
 that variable instead of acting on them. Leaving hunk goes through `kitten @ action`
 and needs kitty's remote control socket (`KITTY_LISTEN_ON`).
+
+`e` replaces Hunk's `hunk.review.editSelectedFile`, which starts a fresh `$EDITOR` for each file and
+waits for it to exit, so every trip to the code pays for LSP startup again. Instead, `e` hands the
+file and line to `kitty/nvim_tab.py` in this repository, a kitten that keeps one nvim per kitty tab in
+an overlay over the window it was first opened from. kitty's `cmd+e` runs the same kitten to go back
+to hunk, and nvim keeps running behind it. Outside kitty, or without `KITTY_LISTEN_ON`, `e` falls
+back to Hunk's own editor command.
 
 Clicking a changeset header folds it, and clicking another changeset's file loads that changeset.
 In the outline's keyboard mode the diff follows the cursor: a file of the loaded changeset selects

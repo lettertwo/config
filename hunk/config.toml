@@ -27,6 +27,10 @@ animations = "false"
 "hunk.review.scrollCodeLeft" = ["h", "left", "H", "shift+left"]
 "hunk.review.scrollCodeRight" = ["l", "right", "L", "shift+right"]
 
+# stack opens files in an nvim that stays running between trips; Hunk's built-in starts a fresh one each time.
+"hunk.review.editSelectedFile" = false
+"hunk-stack.edit-file" = "e"
+
 # stack writes notes in its own editor, which makes notes it can move; Hunk's built-ins would take these first.
 "hunk.review.startNote" = false
 "hunk.review.replyToActiveNote" = false

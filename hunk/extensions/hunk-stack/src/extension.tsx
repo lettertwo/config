@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type {
   ExtensionCommandContext,
   ExtensionDiffFile,
@@ -17,6 +19,7 @@ import type {
 } from "hunkdiff/extension";
 import { carriedArgs } from "./carry";
 import { copyToClipboard } from "./clipboard";
+import { diskLine, kittyOpenInEditor, type OpenInEditor } from "./editor";
 import { Switcher, hunkRunner, reloadArgs, type Run } from "./daemon";
 import { OutlineFocus } from "./focus";
 import { kittyMoveWindow, type MoveWindow } from "./kitty";
@@ -132,6 +135,8 @@ export interface StackOptions {
   pid?: number;
   /** Leaves hunk for a neighboring terminal window; defaults to kitty's. */
   moveWindow?: MoveWindow;
+  /** Shows a file in a long-lived editor; defaults to the kitty tab's nvim. */
+  openInEditor?: OpenInEditor;
   /** Where saved review notes live; defaults to `defaultNotesDir()`. */
   notesDir?: string;
   /** Waits in ms between lookups of this window's session before giving up; see `sessionCall`. */
@@ -1078,6 +1083,31 @@ export function registerStack(hunk: HunkExtensionAPI, options: StackOptions = {}
       ctx.notify(stack.cycleZoom(ctx.selection.file?.path ?? null));
     },
   );
+
+  // Hunk's own `e` blocks on a fresh $EDITOR per file, so every trip to the code pays for LSP
+  // startup again; this one hands the file to an nvim that outlives the trip.
+  const openInEditor = options.openInEditor ?? kittyOpenInEditor();
+  hunk.registerCommand({ id: "edit-file", title: "Open the file at the current line in nvim", key: "e" }, async (ctx) => {
+    host.notify = ctx.notify;
+    const { file, hunkIndex, currentLine } = ctx.selection;
+    if (!file) {
+      ctx.notify("Select a file before opening it", "warning");
+      return;
+    }
+    const top = (options.makeSys ?? createSys)(ctx.cwd).git(["rev-parse", "--show-toplevel"]);
+    const root = top.code === 0 ? top.stdout.trim() : ctx.cwd;
+    const path = join(root, file.path);
+    if (!existsSync(path)) {
+      ctx.notify(`Cannot edit ${file.path}: file does not exist on disk`, "warning");
+      return;
+    }
+    const result = await openInEditor(path, diskLine(file.hunks ?? [], hunkIndex, currentLine));
+    if (result === "unavailable") {
+      ctx.commands.execute("hunk.review.editSelectedFile");
+    } else if (result) {
+      ctx.notify(result, "warning");
+    }
+  });
 
   // The note editor. Hunk's own editor makes notes only Hunk can move, so notes are written in a
   // docked textarea instead and created through `comment apply`, like an agent's. The journal
