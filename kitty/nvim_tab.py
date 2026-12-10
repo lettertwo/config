@@ -79,11 +79,17 @@ def _launch(boss, caller, tab, argv):
 def _show(boss, caller, nvim):
     if nvim.id != caller.id:
         boss.call_remote_control(caller, ("set-user-vars", f"--match=id:{nvim.id}", f"nvim_return={caller.id}"))
+    # nvim's own spacing, which it set on VimEnter and `_back` reset.
+    boss.call_remote_control(caller, ("set-spacing", f"--match=id:{nvim.id}", "padding=0", "margin=0"))
     boss.call_remote_control(caller, ("focus-window", f"--match=id:{nvim.id}"))
 
 
 def _back(boss, nvim):
-    # Focusing the covered window lowers nvim in its slot; the return window may be elsewhere in the tab.
+    # Focusing the covered window lowers nvim to the bottom of the overlay group, where kitty lays the
+    # group out with nvim's spacing but hit-tests the shown window with its own. With nvim's zero
+    # padding there, the shown window's left edge goes negative and wraps, so it gets no clicks.
+    boss.call_remote_control(nvim, ("set-spacing", f"--match=id:{nvim.id}", "padding=default", "margin=default"))
+    # The return window may be elsewhere in the tab.
     for key in ("nvim_host", "nvim_return"):
         target = boss.window_id_map.get(int(nvim.user_vars.get(key, "0") or 0))
         if target is not None and target.id != nvim.id:
