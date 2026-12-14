@@ -56,7 +56,11 @@ a reorder of the stack, so it leaves out position, neighbors, and counts.
 the space, and a step that did what it was supposed to gets a word.
 
 **Review comment.** A question with an alternative, and the call stays with the author. A one-line
-reaction is a complete comment: "ooh, yeah, this should be moved up a level!"
+reaction is a complete comment: "ooh, yeah, this should be moved up a level!" A reply answers what
+was asked, and an acknowledgment can be all of it ("Sounds good, we'll plan to capture them in
+M2."). A change not on the page yet is a proposal ("I think we rename it"), and a cost is given as
+its consequence, not its internals. A question back is a design call the reviewer is placed to make
+("Worth a separate table?"), never a request for approval or for them to do our checking.
 
 **Code comment.** It answers why the code is this way, or what the next person would otherwise get
 wrong. It matches the comment density of the file.

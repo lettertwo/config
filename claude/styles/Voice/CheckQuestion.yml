@@ -1,0 +1,13 @@
+extends: existence
+message: "Check-question closer: '%s'. End on the answer, or ask a design question the reader is placed to weigh in on."
+level: warning
+ignorecase: true
+nonword: true
+# A closing question that only asks the reader to approve what was just said.
+# Eric cut every one of these from the review-reply drafts on the 2026-12-11 ERD
+# threads; the questions he kept were open design questions.
+tokens:
+  - '\b(?:does|would|will) (?:that|this) (?:work|match|cover|seem|sound|fit|help|make sense|answer|address)\b[^.?!\n]*\?'
+  - '\bis (?:that|this) (?:enough|ok|okay|the level of detail|what you)\b[^.?!\n]*\?'
+  - '\bis\s+(?:\S+\s+)?enough for what you\b[^.?!\n]*\?'
+  - '\bwhat you had in mind\?'
