@@ -15,7 +15,7 @@
 !/voice-cold-read.md
 !/showrunner-hook.sh
 !/statusline-command.sh
-!/terminal-progress.sh
+!/kitty-agent-state.sh
 !/agents/
 !/attic/
 !/bin/

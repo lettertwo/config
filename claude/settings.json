@@ -106,6 +106,10 @@
           {
             "type": "command",
             "command": "bash ~/.claude/showrunner-hook.sh voice"
+          },
+          {
+            "type": "command",
+            "command": "bash ~/.claude/kitty-agent-state.sh session-start"
           }
         ]
       }
@@ -126,8 +130,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/terminal-progress.sh start",
-            "async": true
+            "command": "bash ~/.claude/kitty-agent-state.sh running"
           }
         ]
       },
@@ -142,13 +145,33 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/kitty-agent-state.sh running"
+          }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/terminal-progress.sh start",
-            "async": true
+            "command": "bash ~/.claude/kitty-agent-state.sh running"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/kitty-agent-state.sh needs"
           }
         ]
       }
@@ -158,8 +181,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/terminal-progress.sh clear",
-            "async": true
+            "command": "bash ~/.claude/kitty-agent-state.sh stop"
           }
         ]
       }
@@ -169,8 +191,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/terminal-progress.sh clear",
-            "async": true
+            "command": "bash ~/.claude/kitty-agent-state.sh failed"
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/kitty-agent-state.sh clear"
           }
         ]
       }
@@ -180,8 +211,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/terminal-progress.sh clear",
-            "async": true
+            "command": "bash ~/.claude/kitty-agent-state.sh clear"
           }
         ]
       }

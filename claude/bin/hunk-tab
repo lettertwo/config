@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# hunk-tab — print the session id of each live Hunk session in the caller's kitty tab, one
+# per line. A session belongs to the tab when its pid is one of the tab's window processes,
+# which `kitten @ ls` reports and `hunk session list --json` records at registration.
+# Exits 3 outside kitty or without remote control.
+if [ -z "$KITTY_WINDOW_ID" ] || [ -z "$KITTY_LISTEN_ON" ]; then
+  echo "hunk-tab: needs a kitty window with remote control (KITTY_LISTEN_ON)" >&2
+  exit 3
+fi
+pids=$(kitten @ ls --match-tab "window_id:$KITTY_WINDOW_ID" |
+  jq -c '[.[].tabs[].windows[] | .pid, (.foreground_processes[]?.pid)] | unique') || exit 1
+hunk session list --json |
+  jq -r --argjson pids "$pids" '.sessions[] | select(.pid as $p | $pids | index($p)) | .sessionId'
