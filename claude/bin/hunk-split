@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# hunk-split — open Hunk as the wide left pane of the caller's kitty tab, focus it, and print
+# its session id once Hunk has registered it.
+#   hunk-split [--cwd DIR] [HUNK_ARGS...]
+# DIR defaults to the current directory's worktree root, and HUNK_ARGS to `stack`.
+# The kitten `kitty/hunk_split.py` does the launch and the work-layout placement.
+# Exits 3 outside kitty or without remote control, 1 when Hunk didn't register within 10s.
+if [ -z "$KITTY_WINDOW_ID" ] || [ -z "$KITTY_LISTEN_ON" ]; then
+  echo "hunk-split: needs a kitty window with remote control (KITTY_LISTEN_ON)" >&2
+  exit 3
+fi
+if [ "$1" = --cwd ]; then root=$(cd "$2" && pwd) || exit 1; shift 2
+else root=$(git rev-parse --show-toplevel 2>/dev/null) || root=$PWD; fi
+[ $# -gt 0 ] || set -- stack
+hunk=$(command -v hunk) || { echo "hunk-split: hunk is not on PATH" >&2; exit 1; }
+
+wid=$(kitten @ kitten --match "id:$KITTY_WINDOW_ID" hunk_split.py "$root" "$hunk" "$@") || exit 1
+case $wid in *[!0-9]*|'') echo "${wid:-hunk-split: no window id from the kitten}" >&2; exit 1 ;; esac
+
+for _ in $(seq 50); do
+  id=$(hunk session list --json 2>/dev/null |
+    jq -r --argjson pid "$(kitten @ ls --match "id:$wid" | jq '.[].tabs[].windows[0].foreground_processes | map(.pid)')" \
+      '.sessions[] | select(.pid as $p | $pid | index($p)) | .sessionId')
+  [ -n "$id" ] && { echo "$id"; exit 0; }
+  sleep 0.2
+done
+echo "hunk-split: Hunk opened in window $wid but registered no session within 10s" >&2
+exit 1

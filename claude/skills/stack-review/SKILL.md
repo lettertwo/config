@@ -30,7 +30,10 @@ matches the repo, and by id from that list when several do.
 session, and section 2 applies.
 
 Findings are delivered in Hunk and nowhere else. When `hunk session list` shows no session for the
-repo, do not wait for one: ask the user to run `hunk stack`, and start section 3 in the same turn.
+repo, in any tab, open one: `~/.claude/bin/hunk-split` launches `hunk stack` as the left pane of
+this kitty tab, moves focus to it, and prints the new session's id. Tell the user it opened. If it
+exits 3 (not in kitty) or fails, ask the user to run `hunk stack` instead; either way, start
+section 3 in the same turn rather than waiting.
 Take each branch's range from git: `git merge-base <parent> <branch>` to the branch head, with
 each parent found by following [`DISCOVERY.md`](DISCOVERY.md) (gh-stack, Graphite, or the trunk
 when there is no stack). Before
