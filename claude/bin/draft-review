@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# draft-review — review changes to a file outside version control in Hunk.
+#
+#   draft-review open FILE [VIEW]        open Hunk beside this kitty window on FILE
+#   draft-review since FILE VIEW         change what the diff compares against
+#   draft-review mark FILE               record a finished review pass
+#   draft-review notes FILE              print the notes of the latest review, open or closed
+#   draft-review list FILE               list FILE's snapshots, oldest first
+#   draft-review hook prompt|edit        Claude Code hooks (UserPromptSubmit, PreToolUse)
+#
+# VIEW is `mark` (the default: the last finished review pass), `turn` (the file right before
+# Claude's first edit in the current turn), or `full` (an empty file, so the whole document
+# shows as added and every line takes a note).
+#
+# Notes in a Hunk session last only as long as its window, so `open` starts a background saver
+# that copies them, every 2 seconds while that Hunk process runs, into
+# notes/<time>-<session>.md in the state directory, each with the line it's on quoted from the
+# file. `notes` prints the newest of those, so any session can read them.
+#
+# Each file gets a state directory, ${XDG_STATE_HOME:-~/.local/state}/draft-review/<hash of its
+# path>, holding numbered snapshots (`0003-mark.md`, `0004-turn.md`) and one base file that Hunk
+# shows as the left side. Outside a repository, Hunk only reloads a file-compare session to the
+# same two paths, so switching what the diff compares against means copying a snapshot over
+# the base file; Hunk's `--watch` then reloads by itself.
+#
+# A mark snapshot is taken by `mark` (and by `open` the first time). A turn snapshot is the file
+# as it was right before Claude's first Edit or Write to it in a turn: UserPromptSubmit records
+# when each session's turn began, and the PreToolUse hook snapshots when the newest turn
+# snapshot is older than that. Edits made through Bash don't take one.
+
+state=${XDG_STATE_HOME:-$HOME/.local/state}/draft-review
+die() { echo "draft-review: $*" >&2; exit 1; }
+
+dir_for() { # FILE -> its state directory (not created)
+  local real; real=$(realpath "$1" 2>/dev/null) || return 1
+  printf '%s/%s' "$state" "$(printf '%s' "$real" | shasum | cut -c1-16)"
+}
+base_of() { # STATE_DIR -> path of the base file Hunk compares against
+  local name; name=$(basename "$(cat "$1/path")")
+  case $name in *.*) printf '%s/%s.base.%s' "$1" "${name%.*}" "${name##*.}" ;; *) printf '%s/%s.base' "$1" "$name" ;; esac
+}
+latest() { ls "$1/snapshots" 2>/dev/null | grep -E "^[0-9]+-$2" | tail -1; }
+snapshot() { # STATE_DIR KIND -> copies the file into the next numbered snapshot, prints its name
+  local d=$1 kind=$2 file n name ext
+  file=$(cat "$d/path"); mkdir -p "$d/snapshots"
+  n=$(ls "$d/snapshots" | wc -l | tr -d ' ')
+  ext=$(basename "$file"); case $ext in *.*) ext=.${ext##*.} ;; *) ext='' ;; esac
+  name=$(printf '%04d-%s%s' $((n + 1)) "$kind" "$ext")
+  cp "$file" "$d/snapshots/$name" && printf '%s' "$name"
+}
+show() { # STATE_DIR -> copy the snapshot the current view compares against over the base file
+  local d=$1 view snap
+  view=$(cat "$d/view" 2>/dev/null || echo mark)
+  [ "$view" = full ] && { : >"$(base_of "$d")"; return; }
+  snap=$(latest "$d" "$view")
+  [ -n "$snap" ] || { snap=$(latest "$d" mark); [ "$view" = turn ] && echo "draft-review: no turn snapshot yet; showing the last mark" >&2; }
+  cp "$d/snapshots/$snap" "$(base_of "$d")"
+}
+
+cmd=$1; shift
+case $cmd in
+  open)
+    [ -f "$1" ] || die "no such file: $1"
+    d=$(dir_for "$1"); mkdir -p "$d"; realpath "$1" >"$d/path"
+    [ -n "$(latest "$d" mark)" ] || snapshot "$d" mark >/dev/null
+    case ${2:-mark} in mark | turn | full) echo "${2:-mark}" >"$d/view" ;; *) die "the view is mark, turn, or full" ;; esac
+    show "$d"
+    sid=$("$(dirname "$0")/hunk-split" --cwd "$(dirname "$(cat "$d/path")")" \
+      diff --files "$(base_of "$d")" "$(cat "$d/path")" --watch) || exit $?
+    pid=$(hunk session list --json | jq -r --arg s "$sid" '.sessions[] | select(.sessionId == $s) | .pid')
+    nohup "$0" _save "$d" "$sid" "$pid" </dev/null >/dev/null 2>&1 &
+    echo "$sid" ;;
+  mark)
+    d=$(dir_for "$1") && [ -f "$d/path" ] || die "not open for review: $1"
+    echo "draft-review: snapshot $(snapshot "$d" mark)"; show "$d" ;;
+  since)
+    d=$(dir_for "$1") && [ -f "$d/path" ] || die "not open for review: $1"
+    case $2 in mark | turn | full) echo "$2" >"$d/view"; show "$d" ;; *) die "the view is mark, turn, or full" ;; esac ;;
+  notes)
+    d=$(dir_for "$1") && [ -f "$d/path" ] || die "not open for review: $1"
+    last=$(ls "$d/notes" 2>/dev/null | tail -1)
+    [ -n "$last" ] || die "no saved notes for $1"
+    cat "$d/notes/$last" ;;
+  _save) # STATE_DIR SESSION_ID PID: copy the session's notes while its Hunk process runs
+    d=$1 sid=$2 pid=$3
+    out="$d/notes/$(date +%Y%m%dT%H%M%S)-${sid:0:8}.md"; mkdir -p "$d/notes"
+    while kill -0 "$pid" 2>/dev/null; do
+      json=$(hunk session comment list "$sid" --type all --json 2>/dev/null) &&
+        [ "$(jq '.comments | length' <<<"$json")" -gt 0 ] &&
+        jq -r --rawfile new "$(cat "$d/path")" --rawfile old "$(base_of "$d")" \
+          --arg name "$(basename "$(cat "$d/path")")" --arg when "$(date '+%Y-%m-%d %H:%M')" '
+          ($new | split("\n")) as $n | ($old | split("\n")) as $o |
+          def at: if .newRange then {r: .newRange, t: $n, also: ""}
+                  elif .oldRange then {r: .oldRange, t: $o, also: ", removed text"}
+                  else {r: [0, 0], t: [], also: ""} end;
+          def heading: at as $a |
+            if $a.r[0] == 0 then "Whole file"
+            elif $a.r[0] == $a.r[1] then "Line \($a.r[0])\($a.also)"
+            else "Lines \($a.r[0])–\($a.r[1])\($a.also)" end;
+          def quote: at as $a | $a.t[($a.r[0] - 1):$a.r[1]] | map("> " + .) | join("\n");
+          def says: "**\(.source)**: \(.body)\n";
+          .comments as $all |
+          "# Review notes on \($name)\n\nSaved from Hunk at \($when). Each note quotes the text it was left on; replies follow the note they answer.\n\n" +
+          ($all | map(select(.parentId | not)) | sort_by(at.r[0]) | map(. as $c |
+            "## \(heading)\n\n" + (quote | if . == "" then "" else . + "\n\n" end) + says +
+            ($all | map(select(.parentId == $c.noteId)) | sort_by(.createdAt) | map("\n" + says) | join(""))
+          ) | join("\n"))' <<<"$json" >"$out.tmp" && mv "$out.tmp" "$out"
+      sleep 2
+    done ;;
+  list)
+    d=$(dir_for "$1") && [ -f "$d/path" ] || die "not open for review: $1"
+    echo "comparing against: $(cat "$d/view" 2>/dev/null || echo mark)"; ls -l "$d/snapshots" | tail -n +2 ;;
+  hook)
+    input=$(cat)
+    sid=$(jq -r '.session_id // empty' <<<"$input")
+    [ -n "$sid" ] || exit 0
+    case $1 in
+      prompt) mkdir -p "$state/turns" && touch "$state/turns/$sid" ;;
+      edit)
+        file=$(jq -r '.tool_input.file_path // empty' <<<"$input")
+        [ -f "$file" ] || exit 0
+        d=$(dir_for "$file") && [ -f "$d/path" ] || exit 0
+        last=$(latest "$d" turn)
+        if [ -z "$last" ] || [ "$state/turns/$sid" -nt "$d/snapshots/$last" ]; then
+          snapshot "$d" turn >/dev/null
+          [ "$(cat "$d/view" 2>/dev/null)" = turn ] && show "$d"
+        fi ;;
+    esac
+    exit 0 ;;
+  *) sed -n '4,9s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac
